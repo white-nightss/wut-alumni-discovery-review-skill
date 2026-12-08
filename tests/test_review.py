@@ -54,6 +54,17 @@ class WorkflowTest(unittest.TestCase):
                 self.assertFalse(r["main"])
                 self.assertFalse(r["manual_review"])
 
+    def test_chief_technology_officer_needs_company_level_management_evidence(self):
+        for title in ("首席技术官", "首席技术官（CTO）", "CTO"):
+            with self.subTest(title=title):
+                row = facts()
+                row["role"].update(title=title)
+                self.assertFalse(evaluate(row)["main"])
+                row["role"]["senior_management"] = True
+                self.assertEqual(evaluate(row)["main"][0]["position"], title)
+                row["role"]["corporate_scope"] = "department"
+                self.assertFalse(evaluate(row)["main"])
+
     def test_hubei_extra_requirement_and_outside_floor(self):
         for title, province, level, principal, admitted in [
             ("副县长", "湖北省", "county_deputy", True, True),
@@ -78,6 +89,26 @@ class WorkflowTest(unittest.TestCase):
                 self.assertEqual(result["audit"][0]["outcome"], "unverified_role")
                 self.assertEqual(result["main"], [])
                 self.assertEqual(result["manual_review"], [])
+
+    def test_confirmed_terms_apply_to_the_review_date(self):
+        for start, end, term_evidence, expected in [
+            ("2025-10-24", "2026-10-23", ["e1"], "excluded_role"),
+            ("2026-12-09", None, ["e1"], "excluded_role"),
+            ("2025-10-24", "2026-12-08", ["e1"], "review"),
+            (None, "2026-12-08", ["e3"], "unverified_role"),
+        ]:
+            with self.subTest(start=start, end=end, term_evidence=term_evidence):
+                row = facts(issues=[{"kind": "education", "basis": "毕业年份冲突"}])
+                row["role"].update(term_start=start, term_end=end, term_evidence=term_evidence)
+                result = evaluate(row)
+                self.assertEqual(result["audit"][0]["outcome"], expected)
+                self.assertEqual(result["main"], result["manual_review"])
+                self.assertEqual(bool(result["main"]), expected == "review")
+
+        row = facts()
+        row["role"].update(term_start="2026-12-01", term_end="2026-11-30", term_evidence=["e1"])
+        with self.assertRaisesRegex(ValueError, "term_end precedes term_start"):
+            evaluate(row)
 
     def test_government_requires_a_specific_position(self):
         for title in ("", "—", "待核", "领导职务"):

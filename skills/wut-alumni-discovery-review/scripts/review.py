@@ -38,7 +38,10 @@ FIELDS = {
     "专业": "major", "推荐类别": "recommendation",
 }
 ROLE_TEXT = re.compile(r"董事长|总经理|总裁|CEO|首席执行官|行长|财务负责人|首席财务官|财务总监|总会计师|执行董事", re.I)
-OPTIONAL_ROLE_TEXT = re.compile(r"董事会秘书|总工程师|总监|总审计师|首席科学家|总编辑|总法律顾问|首席合规官|总经理助理")
+OPTIONAL_ROLE_TEXT = re.compile(
+    r"董事会秘书|总工程师|总监|总审计师|首席科学家|首席技术官|\bCTO\b|总编辑|总法律顾问|首席合规官|总经理助理",
+    re.IGNORECASE,
+)
 POSITION_PLACEHOLDER = re.compile(
     r"[-—–/？?·.\s]+|无|暂无|待核|待核验|待确认|待补充|未知|不详|未公开|未查到|领导职务|N/?A|NULL",
     re.IGNORECASE,
@@ -84,7 +87,7 @@ def referred(refs, evidence, allowed=BOOK_EVIDENCE):
     return [evidence[k] for k in refs if evidence[k]["kind"] in allowed]
 
 
-def role_outcome(record, refs, status_info):
+def role_outcome(record, refs, status_info, as_of):
     role = record.get("role", {})
     title = position_title(role.get("title"))
     status = role.get("status")
@@ -108,6 +111,24 @@ def role_outcome(record, refs, status_info):
         return "excluded_role", "仅证实历史职务"
     if status != "current":
         return "unverified_role", "现任状态未获证"
+    start, end = (role.get(key) for key in ("term_start", "term_end"))
+    if start is not None or end is not None:
+        term_evidence = referred(role.get("term_evidence", []), refs, PUBLIC_EVIDENCE)
+        if not term_evidence:
+            return "unverified_role", "任职起止时间没有可核实的公开依据"
+        try:
+            if any(value is not None and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+                   for value in (start, end)):
+                raise ValueError
+            start, end = (date.fromisoformat(value) if value is not None else None for value in (start, end))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("term_start and term_end must use YYYY-MM-DD") from exc
+        if start and end and end < start:
+            raise ValueError("term_end precedes term_start")
+        if end and as_of > end:
+            return "excluded_role", "已超过可核实的任职期限"
+        if start and as_of < start:
+            return "excluded_role", "任职在复核日尚未生效"
     job_review = status_info.get("job_review")
     if job_review in {"material_conflict", "ended_without_successor"}:
         return "unverified_role", "资料无法确认据以准入的职位仍由本人担任"
@@ -196,7 +217,7 @@ def review_record(record, as_of):
     status_info = record.get("retirement", {})
     if not isinstance(status_info, dict):
         raise ValueError("retirement must be an object")
-    role_state, role_text = role_outcome(record, refs, status_info)
+    role_state, role_text = role_outcome(record, refs, status_info, as_of)
     if role_state != "verified":
         return {**admitted, "outcome": role_state, "reason": role_text}
     if alumni_status == "unverified" or not referred(affiliated.get("evidence", []), refs):

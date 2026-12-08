@@ -8,6 +8,7 @@ UTF-8 JSON。全流程先为机构生成查询计划，留存公开检索、取�
 |---|---|
 | `affiliation.status` | `confirmed` 正式校友或本地证据已核，`credible_incomplete` 同人已核、有可信入学或校友关系线索而学籍细节待核，`absent`、`conflict` 或 `unverified`。附引用。 |
 | `role.status` | 实际任职时态 `current`、`historical`、`unknown` 或学术荣誉 `award`。政商界必须有可证现任，学界另查头衔。 |
+| `role.term_start`、`role.term_end` | 政商界可选，填写已证实的实际生效日或最后有效日，格式 `YYYY-MM-DD`。有日期时用 `role.term_evidence` 引用生效、期限或续任的可读原文。拟任公告发布日期不能当作生效日，日期不能可靠确定时用 `role.status` 表达现任是否可证。复核日在已证实的期限外时剔除。 |
 | `role.title` | 政商界填写已取证的具体达标任职。学界填写另有正文支持的职务，普通职务未证时可省略，由已核国家级头衔填入职位列。 |
 | 政界岗位 | `province`、`leadership`、`level`、`level_evidence`。职级由低到高包括 `township_deputy`、`township_head`、`county_deputy`、`county_head`、`bureau_deputy`、`bureau_head`、`provincial_deputy`、`provincial_head`、`national_deputy`、`national_head`。湖北县处正副职还须填 `local_principal` 并有支持辖区和实职性质的证据。 |
 | 商界岗位 | `corporate_scope` 取 `company`、`branch`、`department`、`project`、`ordinary_board`、`shareholder` 或 `advisor`。核实公司范围后用 `scope_evidence`。执行董事的实际经营责任用 `operating_management`，特殊职位的正式高管任命用 `senior_management`。 |
