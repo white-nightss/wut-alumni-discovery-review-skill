@@ -1,0 +1,4 @@
+interface:
+  display_name: "武理校友挖掘与复核"
+  short_description: "从机构发现武理校友，核实同人、校友关系和政商学职务，导出增量名单与待核表"
+  default_prompt: "用 $wut-alumni-discovery-review 从这份目标机构名单发掘武汉理工大学校友，按政商学门槛筛选并导出待核队列。"
